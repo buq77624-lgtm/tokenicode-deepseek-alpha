@@ -370,19 +370,20 @@ function ContextMeter({ sessionMeta, tabId, sessionStatus }: {
   };
 
   return (
-    <div className="hidden md:flex items-center gap-2 ml-2 px-2 py-1 rounded-lg
+    <div className="hidden md:flex items-center gap-1.5 ml-2 px-2 py-1 rounded-lg
       bg-bg-secondary/60 border border-border-subtle text-[10px] text-text-tertiary"
-      title={`Actual model: ${displayProviderModelName(modelForContext)}; context used ${used.toLocaleString()} / ${contextWindow.toLocaleString()}; available ${available.toLocaleString()}; auto compact at ${compactThreshold.toLocaleString()}`}>
+      title={`Actual model: ${displayProviderModelName(modelForContext)}; context used ${used.toLocaleString()} / ${contextWindow.toLocaleString()} (${percent}%); available ${available.toLocaleString()} (${Math.max(0, 100 - percent)}% free); auto compact at ${compactThreshold.toLocaleString()}`}>
       <span className="font-medium text-text-muted">Ctx</span>
-      <div className="w-20 h-1.5 rounded-full bg-bg-tertiary overflow-hidden">
+      <div className="w-16 h-1.5 rounded-full bg-bg-tertiary overflow-hidden">
         <div
           className={`h-full rounded-full ${percent >= thresholdPercent ? 'bg-warning' : 'bg-accent'}`}
           style={{ width: `${percent}%` }}
         />
       </div>
       <span className={percent >= thresholdPercent ? 'text-warning' : 'text-text-tertiary'}>
-        {percent}%
+        {percent}% used
       </span>
+      <span className="text-text-muted/60">·</span>
       <span>{formatTokens(available)} free</span>
       <button
         onClick={handleCompact}

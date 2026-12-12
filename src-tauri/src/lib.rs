@@ -1,5 +1,6 @@
 mod commands;
 mod protocol;
+mod stream_fix;
 
 use commands::{generate_image, test_image_connection, ManagedProcess, ProcessManager, SessionInfo, StartSessionParams, StdinManager};
 // protocol module kept for ControlRequest (send_control_request) and tests
@@ -845,6 +846,10 @@ struct ApiProvider {
     model_mappings: Vec<ModelMapping>,
     extra_env: Option<HashMap<String, String>>,
     proxy_url: Option<String>,
+    /// 是否让 CLI 的 API 流量经过内置的"流式收尾修复"代理。
+    /// None = 自动（非 Anthropic 官方地址时开启），Some(true/false) = 显式。
+    #[serde(default)]
+    stream_fix: Option<bool>,
     preset: Option<String>,
     created_at: u64,
     updated_at: u64,
@@ -1380,6 +1385,12 @@ fn clear_claude_settings() -> Result<ClaudeSyncResult, String> {
     Ok(res)
 }
 
+/// 诊断信息：内置"流式收尾修复"代理是否在运行、已修补了多少条流、最近日志。
+#[tauri::command]
+fn stream_fix_status() -> Value {
+    stream_fix::status_json()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(crate) struct StepResult {
     pub(crate) ok: bool,
@@ -1595,6 +1606,8 @@ async fn test_provider_connection(
 fn resolve_provider_env(
     provider_id: Option<&str>,
 ) -> Result<(HashMap<String, String>, Vec<String>, Vec<String>), String> {
+    // 每个调用方只应看到自己这次注册出来的本地代理地址
+    stream_fix::reset_last_local_base();
     let Some(pid) = provider_id else {
         return Ok((HashMap::new(), vec![], vec![]));
     };
@@ -1611,6 +1624,41 @@ fn resolve_provider_env(
     // Set base URL
     if !provider.base_url.is_empty() {
         env.insert("ANTHROPIC_BASE_URL".to_string(), provider.base_url.clone());
+    }
+
+    // Stream-termination fix: some third-party Anthropic-compatible gateways end the SSE
+    // stream without content_block_stop / message_delta / message_stop, which Claude Code
+    // reports as "Connection lost mid-response". Route the CLI through the built-in
+    // loopback proxy that appends the missing terminal events. If the proxy cannot start,
+    // keep talking to the real upstream (no functional regression).
+    if !provider.base_url.is_empty()
+        && stream_fix::should_enable(provider.stream_fix, &provider.base_url)
+    {
+        let upstream_proxy = provider
+            .proxy_url
+            .clone()
+            .filter(|u| !u.trim().is_empty())
+            .or_else(resolve_proxy_url);
+        match stream_fix::register_route(&provider.base_url, upstream_proxy.as_deref()) {
+            Ok(local_base) => {
+                env.insert("ANTHROPIC_BASE_URL".to_string(), local_base);
+                // The CLI now talks to loopback; keep any proxy env from swallowing it.
+                for key in ["NO_PROXY", "no_proxy"] {
+                    let existing = env
+                        .get(key)
+                        .cloned()
+                        .or_else(|| std::env::var(key).ok())
+                        .unwrap_or_default();
+                    let merged = if existing.trim().is_empty() {
+                        "127.0.0.1,localhost,::1".to_string()
+                    } else {
+                        format!("127.0.0.1,localhost,::1,{}", existing)
+                    };
+                    env.insert(key.to_string(), merged);
+                }
+            }
+            Err(e) => eprintln!("[stream-fix] 代理未能启动，本次会话继续直连上游：{}", e),
+        }
     }
 
     // Set API key (plaintext, no encryption).
@@ -1701,26 +1749,87 @@ fn get_cua_mcp_script_path() -> Option<std::path::PathBuf> {
     None
 }
 
-fn create_cua_mcp_config_file(session_id: &str) -> Result<std::path::PathBuf, String> {
-    let script_path = get_cua_mcp_script_path()
-        .ok_or_else(|| "CUA MCP script (index.cjs) not found".to_string())?;
+fn load_user_mcp_servers(cwd: &str) -> serde_json::Map<String, Value> {
+    let mut merged = serde_json::Map::new();
 
-    let script_str = script_path.to_string_lossy().replace('\\', "/");
-    let config_content = serde_json::json!({
-        "mcpServers": {
-            "computer-use": {
-                "command": "node",
-                "args": [script_str],
-                "type": "stdio"
+    // 1. Load global mcpServers from ~/.claude.json
+    if let Some(home) = dirs::home_dir() {
+        let claude_json_path = home.join(".claude.json");
+        if let Ok(content) = std::fs::read_to_string(&claude_json_path) {
+            if let Ok(json) = serde_json::from_str::<Value>(&content) {
+                if let Some(servers) = json.get("mcpServers").and_then(|v| v.as_object()) {
+                    for (k, v) in servers {
+                        // Skip Codex internal binary entries that are not standard MCP servers for Claude CLI
+                        if k == "cua_repl" || k == "node_repl" {
+                            continue;
+                        }
+                        merged.insert(k.clone(), v.clone());
+                    }
+                }
             }
         }
+    }
+
+    // 2. Load project-scoped .mcp.json if present in cwd
+    if !cwd.trim().is_empty() {
+        let project_mcp_path = std::path::Path::new(cwd).join(".mcp.json");
+        if let Ok(content) = std::fs::read_to_string(&project_mcp_path) {
+            if let Ok(json) = serde_json::from_str::<Value>(&content) {
+                let servers_opt = json
+                    .get("mcpServers")
+                    .and_then(|v| v.as_object())
+                    .or_else(|| json.as_object());
+                if let Some(servers) = servers_opt {
+                    for (k, v) in servers {
+                        if v.is_object() && v.get("command").is_some() {
+                            merged.insert(k.clone(), v.clone());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    merged
+}
+
+fn create_session_mcp_config_file(
+    session_id: &str,
+    cwd: &str,
+    enable_cua: bool,
+) -> Result<Option<(std::path::PathBuf, Vec<String>)>, String> {
+    let mut mcp_servers = load_user_mcp_servers(cwd);
+
+    if enable_cua {
+        if let Some(script_path) = get_cua_mcp_script_path() {
+            let script_str = script_path.to_string_lossy().replace('\\', "/");
+            mcp_servers.insert(
+                "computer-use".to_string(),
+                serde_json::json!({
+                    "command": "node",
+                    "args": [script_str],
+                    "type": "stdio"
+                }),
+            );
+        } else {
+            eprintln!("[TOKENICODE] CUA MCP script (index.cjs) not found");
+        }
+    }
+
+    if mcp_servers.is_empty() {
+        return Ok(None);
+    }
+
+    let server_names: Vec<String> = mcp_servers.keys().cloned().collect();
+    let config_content = serde_json::json!({
+        "mcpServers": mcp_servers
     });
 
     let temp_file = std::env::temp_dir().join(format!("tokenicode-cua-mcp-{}.json", session_id));
     std::fs::write(&temp_file, serde_json::to_string_pretty(&config_content).unwrap())
-        .map_err(|e| format!("Failed to write CUA MCP config: {}", e))?;
+        .map_err(|e| format!("Failed to write session MCP config: {}", e))?;
 
-    Ok(temp_file)
+    Ok(Some((temp_file, server_names)))
 }
 
 #[tauri::command]
@@ -1786,16 +1895,11 @@ async fn start_claude_session(
     args.push("--permission-prompt-tool".to_string());
     args.push("stdio".to_string());
 
-    // Extended thinking + effort level
+    // Extended thinking + effort level.
+    // The actual --settings flag is pushed after resolve_provider_env() so that the
+    // built-in stream-fix proxy URL can be merged into its `env` block.
     let thinking_level = params.thinking_level.as_deref().unwrap_or("high");
-    if thinking_level == "off" {
-        // Explicitly disable thinking — CLI defaults to enabled, so we must pass false
-        args.push("--settings".to_string());
-        args.push(r#"{"alwaysThinkingEnabled":false}"#.to_string());
-    } else {
-        args.push("--settings".to_string());
-        args.push(r#"{"alwaysThinkingEnabled":true}"#.to_string());
-    }
+    let always_thinking = thinking_level != "off";
 
     // Resolve claude binary — it may not be on the default PATH
     let claude_bin = find_claude_binary().unwrap_or_else(|| {
@@ -1816,23 +1920,41 @@ async fn start_claude_session(
     let (mut resolved_env, inherited_keys_to_remove, provider_extra_args) =
         resolve_provider_env(params.provider_id.as_deref())?;
 
+    // --settings: thinking switch + (when the built-in stream-fix proxy is active) an env
+    // override that pins ANTHROPIC_BASE_URL to the loopback proxy. Claude Code applies
+    // ~/.claude/settings.json `env` on top of the inherited process environment, so without
+    // this override a base URL left in settings.json would silently bypass the proxy.
+    let mut settings_value = serde_json::json!({ "alwaysThinkingEnabled": always_thinking });
+    if let Some(local_base) = stream_fix::take_last_local_base() {
+        settings_value["env"] = serde_json::json!({ "ANTHROPIC_BASE_URL": local_base });
+    }
+    args.push("--settings".to_string());
+    args.push(settings_value.to_string());
+
     // Append provider-specific CLI args (e.g. --setting-sources project,local)
     args.extend(provider_extra_args);
 
-    // Computer-Use Agent (CUA) integration
-    if params.enable_computer_use == Some(true) {
-        match create_cua_mcp_config_file(&session_id) {
-            Ok(config_path) => {
-                args.push("--mcp-config".to_string());
-                args.push(config_path.to_string_lossy().to_string());
+    // User MCP servers + Computer-Use Agent (CUA) integration
+    let enable_cua = params.enable_computer_use == Some(true);
+    match create_session_mcp_config_file(&session_id, &params.cwd, enable_cua) {
+        Ok(Some((config_path, server_names))) => {
+            args.push("--mcp-config".to_string());
+            args.push(config_path.to_string_lossy().to_string());
+            for name in &server_names {
                 args.push("--allowedTools".to_string());
-                args.push("mcp__computer-use__*".to_string());
-                eprintln!("[TOKENICODE] CUA enabled for session {}, config: {:?}", session_id, config_path);
+                args.push(format!("mcp__{}__*", name));
             }
-            Err(e) => {
-                eprintln!("[TOKENICODE] Failed to configure CUA MCP: {}", e);
-            }
+            eprintln!(
+                "[TOKENICODE] MCP enabled for session {} (servers: {:?}), config: {:?}",
+                session_id, server_names, config_path
+            );
         }
+        Ok(None) => {}
+        Err(e) => {
+            eprintln!("[TOKENICODE] Failed to configure session MCP: {}", e);
+        }
+    }
+    if enable_cua {
         // Inject input tag for Windows SendInput / cursor badge synchronization (0x43434841)
         resolved_env.insert(
             "CC_HAHA_COMPUTER_USE_INPUT_TAG".to_string(),
@@ -4194,6 +4316,13 @@ async fn export_session_json(path: String, output_path: String) -> Result<(), St
     Ok(())
 }
 
+#[tauri::command]
+fn get_home_dir() -> Result<String, String> {
+    dirs::home_dir()
+        .map(|p| p.to_string_lossy().to_string())
+        .ok_or_else(|| "Cannot find home dir".to_string())
+}
+
 /// List recent projects by scanning ~/.claude/projects/ directory names
 #[tauri::command]
 async fn list_recent_projects() -> Result<Vec<Value>, String> {
@@ -5087,6 +5216,7 @@ fn translation_provider_from_config(config: SkillTranslationConfig) -> Result<Ap
         }],
         extra_env: None,
         proxy_url: config.proxy_url,
+        stream_fix: None,
         preset: None,
         created_at: 0,
         updated_at: 0,
@@ -8362,6 +8492,13 @@ async fn generate_session_title(
         "--dangerously-skip-permissions".to_string(),
     ]);
 
+    // Same override as in start_claude_session: keep the built-in stream-fix proxy from
+    // being bypassed by an ANTHROPIC_BASE_URL left in ~/.claude/settings.json.
+    if let Some(local_base) = stream_fix::take_last_local_base() {
+        args.push("--settings".to_string());
+        args.push(serde_json::json!({ "env": { "ANTHROPIC_BASE_URL": local_base } }).to_string());
+    }
+
     let mut cmd = tokio::process::Command::new(&claude_bin);
     cmd.args(&args)
         .env("PATH", &enriched_path)
@@ -8619,6 +8756,7 @@ pub fn run() {
             rename_file,
             delete_file,
             create_directory,
+            get_home_dir,
             open_in_vscode,
             reveal_in_finder,
             open_with_default_app,
@@ -8679,6 +8817,7 @@ pub fn run() {
             generate_session_title,
             load_providers,
             save_providers,
+            stream_fix_status,
             read_claude_settings,
             sync_claude_settings,
             clear_claude_settings,

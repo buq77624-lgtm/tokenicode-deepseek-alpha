@@ -17,6 +17,11 @@ export interface ApiProvider {
   modelMappings: ModelMapping[];
   extra_env?: Record<string, string>;
   proxyUrl?: string;
+  /**
+   * 让 CLI 的 API 流量经过内置的"流式收尾修复"代理（补齐中转缺失的终止事件）。
+   * undefined/null = 自动（非 Anthropic 官方地址时开启）；true / false = 显式。
+   */
+  streamFix?: boolean | null;
   preset?: string;
   createdAt: number;
   updatedAt: number;

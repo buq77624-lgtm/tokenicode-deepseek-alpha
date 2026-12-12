@@ -267,10 +267,23 @@ export interface ProvidersFile {
     apiKey?: string;
     modelMappings: { tier: string; providerModel: string }[];
     extra_env?: Record<string, string>;
+    /** undefined/null = auto (on for non-Anthropic endpoints), true/false = explicit */
+    streamFix?: boolean | null;
     preset?: string;
     createdAt: number;
     updatedAt: number;
   }[];
+}
+
+/** Built-in stream-termination fix proxy: runtime state and recent log lines. */
+export interface StreamFixStatus {
+  running: boolean;
+  port: number | null;
+  patched: number;
+  passthrough: number;
+  failed: number;
+  routes: string[];
+  log: string[];
 }
 
 /** What ~/.claude/settings.json currently points at, from TokeniCode's point of view. */
@@ -675,6 +688,10 @@ export const bridge = {
 
   saveProviders: (data: ProvidersFile) =>
     invoke<void>('save_providers', { data }),
+
+  /** Diagnostics for the built-in stream-termination fix proxy. */
+  streamFixStatus: () =>
+    invoke<StreamFixStatus>('stream_fix_status'),
 
   testProviderConnection: (baseUrl: string, apiFormat: string, apiKey: string, model: string, proxyUrl?: string) =>
     invoke<ConnectionTestResult>('test_provider_connection', { baseUrl, apiFormat, apiKey, model, proxyUrl: proxyUrl || null }),

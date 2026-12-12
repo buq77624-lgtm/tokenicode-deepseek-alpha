@@ -8,6 +8,7 @@ export interface McpServerConfig {
   args: string[];
   env: Record<string, string>;
   type: string;
+  cwd?: string;
 }
 
 export interface McpServer {
@@ -86,6 +87,7 @@ function parseServers(mcpServers: Record<string, unknown> | undefined): McpServe
         args: Array.isArray(cfg.args) ? (cfg.args as string[]) : [],
         env: (cfg.env as Record<string, string>) || {},
         type: (cfg.type as string) || 'stdio',
+        cwd: typeof cfg.cwd === 'string' && cfg.cwd ? cfg.cwd : undefined,
       },
     };
   });
@@ -265,12 +267,13 @@ export const useMcpStore = create<McpState>()((set, get) => ({
     set({ isScanning: true, scanMessage: '' });
     const discovered: DiscoveredMcpServer[] = [];
     const seen = new Set<string>();
-    const home = await bridge.getHomeDir();
-    const currentJson = await readClaudeJson();
-    const imported = parseServers(currentJson.mcpServers as Record<string, unknown> | undefined);
-    const importedNames = new Set(imported.map((s) => s.name));
 
     try {
+      const home = await bridge.getHomeDir();
+      const currentJson = await readClaudeJson();
+      const imported = parseServers(currentJson.mcpServers as Record<string, unknown> | undefined);
+      const importedNames = new Set(imported.map((s) => s.name));
+
       for (const server of imported) {
         mergeDiscovered(discovered, server, '~/.claude.json', importedNames, seen);
       }
@@ -333,6 +336,7 @@ export const useMcpStore = create<McpState>()((set, get) => ({
         args: server.config.args,
         env: Object.keys(server.config.env).length > 0 ? server.config.env : undefined,
         type: server.config.type || 'stdio',
+        cwd: server.config.cwd || undefined,
       };
     }
 
@@ -358,6 +362,7 @@ export const useMcpStore = create<McpState>()((set, get) => ({
       args: config.args,
       env: Object.keys(config.env).length > 0 ? config.env : undefined,
       type: config.type,
+      cwd: config.cwd || undefined,
     };
     json.mcpServers = mcpServers;
     await writeClaudeJson(json);
@@ -376,6 +381,7 @@ export const useMcpStore = create<McpState>()((set, get) => ({
       args: config.args,
       env: Object.keys(config.env).length > 0 ? config.env : undefined,
       type: config.type,
+      cwd: config.cwd || undefined,
     };
     json.mcpServers = mcpServers;
     await writeClaudeJson(json);

@@ -52,4 +52,21 @@ describe('context usage', () => {
       contextOutputTokens: 1_443,
     })).toBe(60_000);
   });
+
+  it('correctly calculates total occupied context from assistant usage with cache read', () => {
+    const usage = {
+      input_tokens: 2_468,
+      cache_read_input_tokens: 95_767,
+      cache_creation_input_tokens: 0,
+      output_tokens: 260,
+    };
+    const inputSnapshot = getContextInputTokens(usage);
+    const outputSnapshot = getContextOutputTokens(usage);
+    expect(inputSnapshot).toBe(98_235);
+    expect(outputSnapshot).toBe(260);
+    expect(getContextUsedTokens({
+      contextInputTokens: inputSnapshot,
+      contextOutputTokens: outputSnapshot,
+    })).toBe(98_495);
+  });
 });

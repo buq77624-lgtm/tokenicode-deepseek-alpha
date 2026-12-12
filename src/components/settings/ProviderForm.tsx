@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useProviderStore, type ApiProvider, type ModelMapping } from '../../stores/providerStore';
-import { bridge, type ConnectionTestResult } from '../../lib/tauri-bridge';
+import { bridge, type ConnectionTestResult, type StreamFixStatus } from '../../lib/tauri-bridge';
 import { useT } from '../../lib/i18n';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { PROVIDER_PRESETS } from '../../lib/provider-presets';
@@ -57,6 +57,11 @@ export function ProviderForm({ provider, onClose, onDelete, autoTest, onTestStat
   const [proxyUrl, setProxyUrl] = useState(provider.proxyUrl || '');
   const [mappings, setMappings] = useState<ModelMapping[]>(provider.modelMappings);
   const [extraEnv, setExtraEnv] = useState<Record<string, string>>(provider.extra_env || {});
+  // 'auto' = 交给后端按地址判断（store 里是 undefined）
+  const [streamFix, setStreamFix] = useState<'auto' | 'on' | 'off'>(
+    provider.streamFix === true ? 'on' : provider.streamFix === false ? 'off' : 'auto',
+  );
+  const [fixStatus, setFixStatus] = useState<StreamFixStatus | null>(null);
   const [testStatus, _setTestStatus] = useState<TestStatus>('idle');
   const [_testError, setTestError] = useState('');
   const [testTimeMs, setTestTimeMs] = useState<number | null>(null);
@@ -151,6 +156,21 @@ export function ProviderForm({ provider, onClose, onDelete, autoTest, onTestStat
     const key = `NEW_VAR_${Object.keys(extraEnv).length}`;
     setExtraEnv({ ...extraEnv, [key]: '' });
   };
+
+  const handleStreamFixChange = (mode: 'auto' | 'on' | 'off') => {
+    setStreamFix(mode);
+    autoSave({ streamFix: mode === 'auto' ? undefined : mode === 'on' });
+  };
+
+  const refreshFixStatus = useCallback(() => {
+    bridge.streamFixStatus()
+      .then(setFixStatus)
+      .catch(() => setFixStatus(null));
+  }, []);
+
+  useEffect(() => {
+    refreshFixStatus();
+  }, [refreshFixStatus]);
 
   const handleTestConnection = useCallback(async () => {
     setTestStatus('testing');
@@ -364,6 +384,48 @@ export function ProviderForm({ provider, onClose, onDelete, autoTest, onTestStat
           onChange={(e) => handleProxyUrlChange(e.target.value)}
           placeholder={t('provider.proxyUrlPlaceholder')} />
         <p className="text-xs text-text-tertiary mt-1">{t('provider.proxyUrlHint')}</p>
+      </div>
+
+      {/* Stream termination fix */}
+      <div>
+        <label className="text-xs text-text-muted mb-1 block">{t('provider.streamFix')}</label>
+        <div className="grid grid-cols-3 gap-1 rounded-lg border border-border-subtle bg-bg-chat p-1">
+          {(['auto', 'on', 'off'] as const).map((mode) => (
+            <button
+              key={mode}
+              onClick={() => handleStreamFixChange(mode)}
+              className={`px-2 py-1.5 rounded-md text-xs font-medium transition-smooth
+                ${streamFix === mode
+                  ? 'bg-accent/10 text-accent'
+                  : 'text-text-muted hover:text-text-primary hover:bg-bg-secondary'
+                }`}
+            >
+              {mode === 'auto'
+                ? t('provider.streamFixAuto')
+                : mode === 'on'
+                  ? t('provider.streamFixOn')
+                  : t('provider.streamFixOff')}
+            </button>
+          ))}
+        </div>
+        <p className="text-xs text-text-tertiary mt-1">{t('provider.streamFixHint')}</p>
+        <div className="flex items-start gap-2 mt-1">
+          <p className="text-xs text-text-tertiary flex-1">
+            {fixStatus
+              ? (fixStatus.running
+                  ? t('provider.streamFixStatusRunning', {
+                      port: fixStatus.port ?? 0,
+                      patched: fixStatus.patched,
+                      passthrough: fixStatus.passthrough,
+                    })
+                  : t('provider.streamFixStatusIdle'))
+              : ''}
+          </p>
+          <button onClick={refreshFixStatus}
+            className="text-xs text-accent hover:underline shrink-0">
+            {t('provider.streamFixRefresh')}
+          </button>
+        </div>
       </div>
 
       {/* Model Mappings */}

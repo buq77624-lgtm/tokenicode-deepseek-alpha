@@ -515,6 +515,20 @@ export function useStreamProcessor(config: StreamProcessorConfig) {
         break;
       }
       case 'assistant': {
+        // Track authoritative context usage from assistant messages
+        if (msg.message?.usage) {
+          const snapshot = contextSnapshot(msg.message.usage);
+          if (snapshot) {
+            store.setSessionMeta(tabId, {
+              ...snapshot,
+              inputTokens: snapshot.contextInputTokens,
+              outputTokens: snapshot.contextOutputTokens,
+            });
+            const updatedMeta = store.getTab(tabId)?.sessionMeta;
+            if (updatedMeta) _persistTokenState(tabId, updatedMeta);
+          }
+        }
+
         const content = msg.message?.content;
         if (!Array.isArray(content)) break;
         // Selectively clear partial in tab — only wipe partialText if a text
@@ -680,6 +694,7 @@ export function useStreamProcessor(config: StreamProcessorConfig) {
         {
           const bgTab = store.getTab(tabId);
           const prevMeta = bgTab?.sessionMeta;
+          const snapshot = contextSnapshot(msg.usage);
           const resultInput = msg.usage?.input_tokens || 0;
           const resultOutput = msg.usage?.output_tokens || 0;
           const streamedInput = prevMeta?.inputTokens || 0;
@@ -688,8 +703,9 @@ export function useStreamProcessor(config: StreamProcessorConfig) {
             cost: msg.total_cost_usd,
             duration: msg.duration_ms,
             turns: msg.num_turns,
-            inputTokens: resultInput,
-            outputTokens: resultOutput,
+            inputTokens: snapshot ? snapshot.contextInputTokens : resultInput,
+            outputTokens: snapshot ? snapshot.contextOutputTokens : resultOutput,
+            ...(snapshot ? snapshot : {}),
             totalInputTokens: (prevMeta?.totalInputTokens || 0) + (resultInput - streamedInput),
             totalOutputTokens: (prevMeta?.totalOutputTokens || 0) + (resultOutput - streamedOutput),
             turnStartTime: undefined,
@@ -1231,6 +1247,20 @@ export function useStreamProcessor(config: StreamProcessorConfig) {
         break;
 
       case 'assistant': {
+        // Track authoritative context usage from assistant messages (including tool-use turns)
+        if (msg.message?.usage) {
+          const snapshot = contextSnapshot(msg.message.usage);
+          if (snapshot) {
+            setSessionMeta({
+              ...snapshot,
+              inputTokens: snapshot.contextInputTokens,
+              outputTokens: snapshot.contextOutputTokens,
+            });
+            const updatedMeta = useChatStore.getState().getTab(tabId)?.sessionMeta;
+            if (updatedMeta) _persistTokenState(tabId, updatedMeta);
+          }
+        }
+
         const content = msg.message?.content;
         if (!Array.isArray(content)) break;
 
@@ -1913,6 +1943,7 @@ export function useStreamProcessor(config: StreamProcessorConfig) {
           // Correct cumulative totals for any drift between streaming
           // accumulation and the authoritative result values.
           const meta = useChatStore.getState().getTab(tabId)?.sessionMeta ?? {};
+          const snapshot = contextSnapshot(msg.usage);
           const resultInput = msg.usage?.input_tokens || 0;
           const resultOutput = msg.usage?.output_tokens || 0;
           const streamedInput = meta.inputTokens || 0;
@@ -1921,8 +1952,9 @@ export function useStreamProcessor(config: StreamProcessorConfig) {
             cost: msg.total_cost_usd,
             duration: msg.duration_ms,
             turns: msg.num_turns,
-            inputTokens: resultInput,
-            outputTokens: resultOutput,
+            inputTokens: snapshot ? snapshot.contextInputTokens : resultInput,
+            outputTokens: snapshot ? snapshot.contextOutputTokens : resultOutput,
+            ...(snapshot ? snapshot : {}),
             totalInputTokens: (meta.totalInputTokens || 0) + (resultInput - streamedInput),
             totalOutputTokens: (meta.totalOutputTokens || 0) + (resultOutput - streamedOutput),
             turnStartTime: undefined,

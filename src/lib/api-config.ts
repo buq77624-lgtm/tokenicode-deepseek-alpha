@@ -14,6 +14,8 @@ export interface ApiConfigFileV2 {
     apiKey?: string;
     modelMappings: { tier: string; model: string }[];
     extra_env?: Record<string, string>;
+    /** undefined = auto, true/false = explicit */
+    streamFix?: boolean | null;
   };
 }
 
@@ -39,6 +41,7 @@ export function exportProvider(provider: ApiProvider): string {
         ? { extra_env: provider.extra_env }
         : {}),
       ...(provider.proxyUrl ? { proxyUrl: provider.proxyUrl } : {}),
+      ...(provider.streamFix != null ? { streamFix: provider.streamFix } : {}),
     },
   };
   return JSON.stringify(config, null, 2);
@@ -139,6 +142,9 @@ export function parseAndValidate(
   // proxyUrl (v2 only)
   const proxyUrl = typeof p.proxyUrl === 'string' ? p.proxyUrl.trim() : undefined;
 
+  // streamFix (v2 only): only an explicit boolean overrides the automatic policy
+  const streamFix = typeof p.streamFix === 'boolean' ? p.streamFix : undefined;
+
   return {
     ok: true,
     provider: {
@@ -149,6 +155,7 @@ export function parseAndValidate(
       modelMappings: mappings,
       ...(extra_env ? { extra_env } : {}),
       ...(proxyUrl ? { proxyUrl } : {}),
+      ...(streamFix != null ? { streamFix } : {}),
     },
   };
 }

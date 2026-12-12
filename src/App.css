@@ -1522,3 +1522,425 @@ pre code {
   white-space: pre-wrap !important;
   word-break: break-word !important;
 }
+
+/* ================================================================
+   Matte pass — 水彩皮肤的"去油"覆盖层
+   ----------------------------------------------------------------
+   原版水彩皮肤（garden / sakura / lake / dusk / ink）的问题：
+   按钮文字带白色高光描边、面板有内发光白边、虚线内框、网格纸纹、
+   "✿ ˚ ❀" 装饰字、径向渐变背景、强调色用渐变、阴影带硬偏移和发光。
+   这一段在文件末尾覆盖它们：保留各皮肤自己的色相，但全部改成哑光、
+   低饱和、无装饰、无高光。
+
+   想回到原版：删掉这一段即可。想微调：只改下面的色值。
+   vscode / minimal / claude 三个干净主题不受影响。
+   ================================================================ */
+
+/* ---- garden（默认，暖纸 + 低饱和陶土色） ---- */
+:root,
+.dark,
+.theme-black,
+.theme-blue,
+.theme-orange,
+.theme-green,
+.theme-black.dark,
+.theme-blue.dark,
+.theme-orange.dark,
+.theme-green.dark,
+.bg-theme-garden {
+  --color-bg-primary: #F6F2EA;
+  --color-bg-secondary: #EFEAE0;
+  --color-bg-tertiary: #E5DFD2;
+  --color-bg-chat: #FAF7F1;
+  --color-bg-sidebar: #F2EDE3;
+  --color-bg-input: #FCFAF5;
+  --color-bg-user-msg: #B98079;
+  --color-bg-assistant-msg: #F4F0E7;
+  --color-bg-tool: #ECE6D8;
+  --color-bg-thinking: #F1ECE1;
+  --color-bg-card: #FAF7F1;
+  --color-bg-nav-active: rgba(120, 96, 84, 0.09);
+
+  --color-text-primary: #3F342E;
+  --color-text-secondary: #665349;
+  --color-text-tertiary: #968375;
+  --color-text-inverse: #FFFDF9;
+  --color-text-muted: #776359;
+
+  --color-border: #DCD2C4;
+  --color-border-subtle: #E5DDCF;
+  --color-border-focus: #B98079;
+
+  --color-accent: #B98079;
+  --color-accent-light: #D2A8A1;
+  --color-accent-hover: #A36B64;
+  --color-accent-glow: rgba(185, 128, 121, 0.08);
+  --color-success: #6C8F5E;
+  --color-error: #BF5F5C;
+  --color-warning: #BC7F2E;
+
+  --color-gradient-start: #B98079;
+  --color-gradient-mid: #C18D85;
+  --color-gradient-end: #C99A92;
+
+  --skin-body-background: #EFE9DE;
+  --skin-app-background: #FAF7F1;
+  --skin-border-strong: #DCD2C4;
+  --skin-border-soft: #E5DDCF;
+  --skin-dashed-border: transparent;
+  --skin-decor: "";
+  --skin-decor-color: transparent;
+  --skin-grid-line-a: transparent;
+  --skin-grid-line-b: transparent;
+  --skin-accent-gradient: #B98079;
+  --skin-accent-border: rgba(140, 88, 80, 0.26);
+  --skin-hover-bg: rgba(110, 92, 82, 0.07);
+  --skin-table-head: #EFEAE0;
+  --skin-resize-bg: transparent;
+  --skin-resize-line: #DCD2C4;
+  --skin-scrollbar: rgba(110, 92, 82, 0.26);
+  --skin-accent-text: #A86E67;
+  --skin-warning-text: #B0762A;
+  --skin-success-text: #64855A;
+
+  --shadow-sm: 0 1px 2px rgba(40, 35, 30, 0.05);
+  --shadow-md: 0 2px 8px rgba(40, 35, 30, 0.06);
+  --shadow-lg: 0 8px 24px rgba(40, 35, 30, 0.08);
+  --shadow-glow: none;
+
+  --color-icon-slash: #FFFDF9;
+}
+
+/* ---- sakura（低饱和玫瑰） ---- */
+.bg-theme-sakura,
+.bg-theme-sakura.dark,
+.dark.bg-theme-sakura {
+  --color-bg-primary: #F7F3F4;
+  --color-bg-secondary: #F0E9EB;
+  --color-bg-tertiary: #E5DADD;
+  --color-bg-chat: #FAF7F8;
+  --color-bg-sidebar: #F3EDEF;
+  --color-bg-input: #FCFAFB;
+  --color-bg-user-msg: #B78495;
+  --color-bg-assistant-msg: #F4EFF0;
+  --color-bg-tool: #EDE6E3;
+  --color-bg-thinking: #F3ECEE;
+  --color-bg-card: #FAF7F8;
+  --color-bg-nav-active: rgba(150, 110, 124, 0.09);
+
+  --color-text-primary: #3E3036;
+  --color-text-secondary: #634B54;
+  --color-text-tertiary: #97808A;
+  --color-text-inverse: #FFFDFB;
+  --color-text-muted: #745C65;
+
+  --color-border: #DCCBD0;
+  --color-border-subtle: #E6DADD;
+  --color-border-focus: #B78495;
+
+  --color-accent: #B78495;
+  --color-accent-light: #D3AEBA;
+  --color-accent-hover: #A06C7F;
+  --color-accent-glow: rgba(183, 132, 149, 0.08);
+  --color-success: #6F9070;
+  --color-error: #BF5F6A;
+  --color-warning: #B88546;
+
+  --color-gradient-start: #B78495;
+  --color-gradient-mid: #BF90A0;
+  --color-gradient-end: #C79CAB;
+
+  --skin-body-background: #F0E9EB;
+  --skin-app-background: #FAF7F8;
+  --skin-border-strong: #DCCBD0;
+  --skin-border-soft: #E6DADD;
+  --skin-dashed-border: transparent;
+  --skin-decor: "";
+  --skin-decor-color: transparent;
+  --skin-grid-line-a: transparent;
+  --skin-grid-line-b: transparent;
+  --skin-accent-gradient: #B78495;
+  --skin-accent-border: rgba(140, 90, 108, 0.26);
+  --skin-hover-bg: rgba(120, 96, 104, 0.07);
+  --skin-table-head: #F0E9EB;
+  --skin-resize-bg: transparent;
+  --skin-resize-line: #DCCBD0;
+  --skin-scrollbar: rgba(120, 96, 104, 0.26);
+  --skin-accent-text: #A6707F;
+  --skin-warning-text: #B07A3E;
+  --skin-success-text: #68876A;
+
+  --shadow-sm: 0 1px 2px rgba(40, 32, 36, 0.05);
+  --shadow-md: 0 2px 8px rgba(40, 32, 36, 0.06);
+  --shadow-lg: 0 8px 24px rgba(40, 32, 36, 0.08);
+  --shadow-glow: none;
+
+  --color-icon-slash: #FFFDFB;
+}
+
+/* ---- lake（低饱和湖蓝） ---- */
+.bg-theme-lake,
+.bg-theme-lake.dark,
+.dark.bg-theme-lake {
+  --color-bg-primary: #F2F6F5;
+  --color-bg-secondary: #E8EEED;
+  --color-bg-tertiary: #DAE3E2;
+  --color-bg-chat: #F7FAFA;
+  --color-bg-sidebar: #EDF3F2;
+  --color-bg-input: #FAFCFC;
+  --color-bg-user-msg: #6F97AA;
+  --color-bg-assistant-msg: #F0F4F4;
+  --color-bg-tool: #E2E9E6;
+  --color-bg-thinking: #EDF3F2;
+  --color-bg-card: #F7FAFA;
+  --color-bg-nav-active: rgba(90, 120, 132, 0.09);
+
+  --color-text-primary: #2F3F45;
+  --color-text-secondary: #4C6068;
+  --color-text-tertiary: #7F949B;
+  --color-text-inverse: #FBFDFD;
+  --color-text-muted: #5B7077;
+
+  --color-border: #C7D5D6;
+  --color-border-subtle: #D6E0E0;
+  --color-border-focus: #6F97AA;
+
+  --color-accent: #6F97AA;
+  --color-accent-light: #A3C0CD;
+  --color-accent-hover: #5A8195;
+  --color-accent-glow: rgba(111, 151, 170, 0.08);
+  --color-success: #67917A;
+  --color-error: #BF5F5C;
+  --color-warning: #B58747;
+
+  --color-gradient-start: #6F97AA;
+  --color-gradient-mid: #7BA2B4;
+  --color-gradient-end: #88ADBD;
+
+  --skin-body-background: #E8EEED;
+  --skin-app-background: #F7FAFA;
+  --skin-border-strong: #C7D5D6;
+  --skin-border-soft: #D6E0E0;
+  --skin-dashed-border: transparent;
+  --skin-decor: "";
+  --skin-decor-color: transparent;
+  --skin-grid-line-a: transparent;
+  --skin-grid-line-b: transparent;
+  --skin-accent-gradient: #6F97AA;
+  --skin-accent-border: rgba(70, 105, 120, 0.26);
+  --skin-hover-bg: rgba(80, 105, 112, 0.07);
+  --skin-table-head: #E8EEED;
+  --skin-resize-bg: transparent;
+  --skin-resize-line: #C7D5D6;
+  --skin-scrollbar: rgba(80, 105, 112, 0.26);
+  --skin-accent-text: #5F879B;
+  --skin-warning-text: #A97B3E;
+  --skin-success-text: #5F8671;
+
+  --shadow-sm: 0 1px 2px rgba(30, 40, 44, 0.05);
+  --shadow-md: 0 2px 8px rgba(30, 40, 44, 0.06);
+  --shadow-lg: 0 8px 24px rgba(30, 40, 44, 0.08);
+  --shadow-glow: none;
+
+  --color-icon-slash: #FBFDFD;
+}
+
+/* ---- dusk（低饱和暮紫） ---- */
+.bg-theme-dusk,
+.bg-theme-dusk.dark,
+.dark.bg-theme-dusk {
+  --color-bg-primary: #F5F2F7;
+  --color-bg-secondary: #ECE8F0;
+  --color-bg-tertiary: #DFD9E6;
+  --color-bg-chat: #F9F7FA;
+  --color-bg-sidebar: #F0ECF4;
+  --color-bg-input: #FBFAFC;
+  --color-bg-user-msg: #9384AD;
+  --color-bg-assistant-msg: #F2EFF5;
+  --color-bg-tool: #E7E3EA;
+  --color-bg-thinking: #EFEBF3;
+  --color-bg-card: #F9F7FA;
+  --color-bg-nav-active: rgba(110, 98, 130, 0.09);
+
+  --color-text-primary: #37313F;
+  --color-text-secondary: #564C63;
+  --color-text-tertiary: #8B819A;
+  --color-text-inverse: #FCFBFD;
+  --color-text-muted: #675D75;
+
+  --color-border: #D2CADA;
+  --color-border-subtle: #DED8E5;
+  --color-border-focus: #9384AD;
+
+  --color-accent: #9384AD;
+  --color-accent-light: #BDB1D0;
+  --color-accent-hover: #7C6C98;
+  --color-accent-glow: rgba(147, 132, 173, 0.08);
+  --color-success: #6F9078;
+  --color-error: #BF5F6A;
+  --color-warning: #B8864E;
+
+  --color-gradient-start: #9384AD;
+  --color-gradient-mid: #9E90B6;
+  --color-gradient-end: #A99CBF;
+
+  --skin-body-background: #ECE8F0;
+  --skin-app-background: #F9F7FA;
+  --skin-border-strong: #D2CADA;
+  --skin-border-soft: #DED8E5;
+  --skin-dashed-border: transparent;
+  --skin-decor: "";
+  --skin-decor-color: transparent;
+  --skin-grid-line-a: transparent;
+  --skin-grid-line-b: transparent;
+  --skin-accent-gradient: #9384AD;
+  --skin-accent-border: rgba(100, 88, 125, 0.26);
+  --skin-hover-bg: rgba(100, 92, 112, 0.07);
+  --skin-table-head: #ECE8F0;
+  --skin-resize-bg: transparent;
+  --skin-resize-line: #D2CADA;
+  --skin-scrollbar: rgba(100, 92, 112, 0.26);
+  --skin-accent-text: #8373A0;
+  --skin-warning-text: #B07C44;
+  --skin-success-text: #66866F;
+
+  --shadow-sm: 0 1px 2px rgba(36, 32, 44, 0.05);
+  --shadow-md: 0 2px 8px rgba(36, 32, 44, 0.06);
+  --shadow-lg: 0 8px 24px rgba(36, 32, 44, 0.08);
+  --shadow-glow: none;
+
+  --color-icon-slash: #FCFBFD;
+}
+
+/* ---- ink（中性墨纸） ---- */
+.bg-theme-ink,
+.bg-theme-ink.dark,
+.dark.bg-theme-ink {
+  --color-bg-primary: #F5F3EE;
+  --color-bg-secondary: #EBE8E1;
+  --color-bg-tertiary: #DEDAD1;
+  --color-bg-chat: #F9F7F3;
+  --color-bg-sidebar: #EFECE5;
+  --color-bg-input: #FBFAF7;
+  --color-bg-user-msg: #7F878C;
+  --color-bg-assistant-msg: #F1EFEA;
+  --color-bg-tool: #E6E3DB;
+  --color-bg-thinking: #EEEBE4;
+  --color-bg-card: #F9F7F3;
+  --color-bg-nav-active: rgba(100, 105, 110, 0.09);
+
+  --color-text-primary: #33383B;
+  --color-text-secondary: #4F565A;
+  --color-text-tertiary: #838A8C;
+  --color-text-inverse: #FBFBFA;
+  --color-text-muted: #61686B;
+
+  --color-border: #D2CEC4;
+  --color-border-subtle: #DEDAD1;
+  --color-border-focus: #7F878C;
+
+  --color-accent: #7F878C;
+  --color-accent-light: #AEB5B9;
+  --color-accent-hover: #69737A;
+  --color-accent-glow: rgba(127, 135, 140, 0.08);
+  --color-success: #6F8865;
+  --color-error: #BF5F5C;
+  --color-warning: #AA7F48;
+
+  --color-gradient-start: #7F878C;
+  --color-gradient-mid: #8A9297;
+  --color-gradient-end: #959DA1;
+
+  --skin-body-background: #EBE8E1;
+  --skin-app-background: #F9F7F3;
+  --skin-border-strong: #D2CEC4;
+  --skin-border-soft: #DEDAD1;
+  --skin-dashed-border: transparent;
+  --skin-decor: "";
+  --skin-decor-color: transparent;
+  --skin-grid-line-a: transparent;
+  --skin-grid-line-b: transparent;
+  --skin-accent-gradient: #7F878C;
+  --skin-accent-border: rgba(90, 98, 104, 0.26);
+  --skin-hover-bg: rgba(90, 95, 100, 0.07);
+  --skin-table-head: #EBE8E1;
+  --skin-resize-bg: transparent;
+  --skin-resize-line: #D2CEC4;
+  --skin-scrollbar: rgba(90, 95, 100, 0.26);
+  --skin-accent-text: #727B81;
+  --skin-warning-text: #A0743F;
+  --skin-success-text: #667F5D;
+
+  --shadow-sm: 0 1px 2px rgba(35, 36, 36, 0.05);
+  --shadow-md: 0 2px 8px rgba(35, 36, 36, 0.06);
+  --shadow-lg: 0 8px 24px rgba(35, 36, 36, 0.08);
+  --shadow-glow: none;
+
+  --color-icon-slash: #FBFBFA;
+}
+
+/* ---- 水彩皮肤的结构性去油：高光、装饰、网格、过度圆角 ---- */
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink) button {
+  text-shadow: none;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink) .gradient-bg {
+  border: 1px solid var(--skin-border-strong);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink) .gradient-bg::before,
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink) .gradient-bg::after {
+  display: none;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink)
+  :is(.bg-bg-sidebar, .bg-bg-chat, .bg-bg-primary, .bg-bg-card, .bg-bg-input) {
+  background-image: none;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink) .rounded-lg {
+  border-radius: 10px;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink) .rounded-xl {
+  border-radius: 12px;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink)
+  :is(.rounded-2xl, .rounded-\[20px\]) {
+  border-radius: 14px;
+}
+
+:is(.bg-theme-garden, .bg-theme-sakura, .bg-theme-lake, .bg-theme-dusk, .bg-theme-ink)
+  :is(.bg-accent, .bg-bg-user-msg) {
+  box-shadow: none;
+}
+
+/* ---- 壁纸模式：遮罩加厚，避免发白发灰，文字更清楚 ----
+   原来聊天区 78% / 助手气泡 55% 的半透明会透出壁纸的亮色，整体发灰。
+   想让壁纸更显眼，把 88% / 86% 调小即可（例如 70% / 65%）。 */
+.custom-bg-active .bg-bg-chat {
+  background-color: color-mix(
+    in srgb,
+    var(--color-bg-chat, #FFFFFF) 88%,
+    transparent
+  ) !important;
+}
+
+.custom-bg-active.chat-bubble-glass-active .assistant-bubble {
+  background: color-mix(
+    in srgb,
+    var(--color-bg-card, #ffffff) 86%,
+    transparent
+  ) !important;
+}
+
+.dark.custom-bg-active.chat-bubble-glass-active .assistant-bubble {
+  background: color-mix(
+    in srgb,
+    var(--color-bg-card, #18181b) 84%,
+    transparent
+  ) !important;
+}
